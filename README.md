@@ -92,6 +92,8 @@ As contas têm perfil `admin`, `rh` ou `funcionario`. Funcionários veem somente
 
 Após entrar, o navegador mantém a sessão por 10 minutos desde a última interação com o app, renovando esse prazo enquanto você navega. O cookie contém somente um token assinado, nunca a senha. RH e admin não têm acesso à página **Registrar ponto**.
 
+Na tela inicial, **Acesso rápido ao ponto** permite que funcionários registrem uma única marcação em um terminal interno, usando o número exibido em **Configurações pessoais** e um PIN individual de 4 dígitos. O PIN é armazenado como hash, pode ser criado ou removido após o login completo e não concede acesso ao restante do sistema. Após cinco tentativas inválidas, o acesso daquele funcionário fica bloqueado por 15 minutos; cada autorização rápida expira em dois minutos e termina após a marcação. Como PINs de quatro dígitos têm baixa entropia, use esse recurso somente em um terminal interno controlado, não como autenticação remota.
+
 Antes de entrar ou criar uma conta, é necessário aceitar os **Termos de Uso** e a **Política de Cookies**. O aceite é lembrado no navegador até a versão dos documentos mudar; a recusa bloqueia o acesso e remove o cookie de sessão. A página não consegue fechar a aba do navegador automaticamente. Os documentos em `docs/` são modelos: substitua todos os campos entre colchetes pelos dados corretos e obtenha revisão jurídica antes de publicar. Ao alterar os documentos, atualize `CONSENT_VERSION` em `app.py` para solicitar novo aceite.
 
 ## Notificações, recuperação de senha e auditoria

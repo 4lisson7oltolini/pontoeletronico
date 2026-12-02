@@ -1,7 +1,6 @@
 # Política de Cookies e Armazenamento no Navegador — Ponto Fácil
 
-**Versão:** 2026-11-v2  
-**Vigência:** 16 de novembro de 2026
+**Versão:** 2026-12-v1 | **Vigência:** 2 de dezembro de 2026
 
 > **Modelo pendente de preenchimento e revisão jurídica.** Confirme os dados do responsável, a configuração de hospedagem e todos os mecanismos efetivamente usados antes de publicar.
 
@@ -34,7 +33,7 @@ O armazenamento local pode ser apagado nas configurações do navegador. Se esti
 
 Os dados de conta e jornada tratados pelo aplicativo, suas finalidades, bases legais, destinatários e prazos de retenção devem ser informados pela organização responsável em aviso de privacidade próprio: **[INSERIR LINK OU DESCREVER A POLÍTICA DE PRIVACIDADE APLICÁVEL]**.
 
-Além dos dados operacionais, o sistema registra eventos de auditoria, incluindo logins bem-sucedidos e falhos (em falhas, o e-mail tentado), criação e alteração de contas, marcações, solicitações/decisões e redefinições de senha. Esses registros não incluem senhas nem tokens de redefinição em texto e podem ser consultados/exportados por RH/admin. Prazo de retenção: **[DEFINIR E INFORMAR]**.
+Além dos dados operacionais, o sistema registra eventos de auditoria, incluindo logins bem-sucedidos e falhos, acessos rápidos ao ponto, criação e alteração de contas, marcações, solicitações/decisões e redefinições de senha. Esses registros não incluem senhas, PINs nem tokens de redefinição em texto e podem ser consultados/exportados por RH/admin. Prazo de retenção: **[DEFINIR E INFORMAR]**.
 
 Para exercer direitos previstos na LGPD ou falar com o encarregado, contate **[CANAL DE PRIVACIDADE / ENCARREGADO]**. Detalhes sobre armazenamento, hospedagem, transferências e retenção: **[PREENCHER CONFORME A INFRAESTRUTURA REAL]**.
 

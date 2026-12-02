@@ -1,7 +1,6 @@
 # Termos de Uso — Ponto Fácil
 
-**Versão:** 2026-11-v2  
-**Vigência:** 16 de novembro de 2026
+**Versão:** 2026-12-v1 | **Vigência:** 2 de dezembro de 2026
 
 > **Modelo pendente de preenchimento e revisão jurídica.** Antes de disponibilizar o sistema, substitua todos os campos entre colchetes e confirme que o texto corresponde à operação real.
 
@@ -25,7 +24,7 @@ O Ponto Fácil não substitui orientação jurídica, controles oficiais de jorn
 
 ## 4. Dados e privacidade
 
-O sistema pode tratar dados de cadastro, como nome e e-mail; dados de jornada, como datas, horários, folgas, justificativas, solicitações, decisões e relatórios; e registros de auditoria, incluindo logins bem-sucedidos e falhos (com o e-mail tentado), alterações de conta, marcações, solicitações/decisões e redefinições de senha. Senhas e tokens de redefinição em texto não são incluídos na trilha de auditoria. A organização responsável deve definir e informar as finalidades, bases legais, prazos de retenção, destinatários e operadores envolvidos, além de atender aos direitos previstos na legislação aplicável, incluindo a Lei nº 13.709/2018 (LGPD).
+O sistema pode tratar dados de cadastro, como nome e e-mail; dados de jornada, como datas, horários, folgas, justificativas, solicitações, decisões e relatórios; e registros de auditoria, incluindo logins bem-sucedidos e falhos, acessos rápidos ao ponto, alterações de conta, marcações, solicitações/decisões e redefinições de senha. O acesso rápido usa o identificador interno da conta e um PIN individual de quatro dígitos, cujo hash é armazenado para validação; o PIN não é registrado em texto nem incluído na trilha de auditoria. Senhas e tokens de redefinição em texto também não são incluídos na trilha. A organização responsável deve definir e informar as finalidades, bases legais, prazos de retenção, destinatários e operadores envolvidos, além de atender aos direitos previstos na legislação aplicável, incluindo a Lei nº 13.709/2018 (LGPD).
 
 Para exercer direitos ou esclarecer dúvidas sobre dados pessoais, contate **[CANAL DE PRIVACIDADE / ENCARREGADO]**. Informações sobre hospedagem, backups, retenção e operadores: **[PREENCHER COM A CONFIGURAÇÃO REAL]**.
 
