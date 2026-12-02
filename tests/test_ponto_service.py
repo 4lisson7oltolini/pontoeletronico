@@ -5,9 +5,11 @@ import pytest
 
 from database.models import AjustePonto, RegistroPonto
 from services.auth_service import register_user
+from services.quick_access_service import set_quick_access_pin
 from services.ponto_service import (
     PontoError,
     correct_punch,
+    get_next_punch_type,
     latest_punch,
     register_punch,
 )
@@ -55,6 +57,32 @@ def test_punch_rejects_unknown_kind(session):
     user = register_user(session, "Ana Silva", "ana@example.com", "senha-segura-123")
     with pytest.raises(PontoError, match="Tipo"):
         register_punch(session, user.id, "invalid")
+
+
+def test_quick_punch_uses_next_expected_type_and_records_its_origin(
+    session, monkeypatch
+):
+    user = register_user(session, "Ana Silva", "ana@example.com", "senha-segura-123")
+    set_quick_access_pin(session, user.id, "0042")
+    timestamp = datetime(
+        2026, 11, 10, 9, 0, tzinfo=ZoneInfo("America/Sao_Paulo")
+    )
+    monkeypatch.setattr("services.ponto_service.now_local", lambda: timestamp)
+
+    assert get_next_punch_type(session, user.id) == "entrada"
+    punch = register_punch(session, user.id, "entrada", origem="acesso_rapido")
+
+    assert punch.origem == "acesso_rapido"
+    assert get_next_punch_type(session, user.id) == "saida_intervalo"
+
+
+def test_quick_punch_is_limited_to_employee_accounts(session):
+    user = register_user(session, "Ana Silva", "ana@example.com", "senha-segura-123")
+    user.perfil = "rh"
+    session.commit()
+
+    with pytest.raises(PontoError, match="funcionários"):
+        register_punch(session, user.id, "entrada", origem="acesso_rapido")
 
 
 def test_correction_creates_audit_without_overwriting_original(session):

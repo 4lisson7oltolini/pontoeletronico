@@ -151,27 +151,11 @@ def _punches_for_day(
     return [punch for punch in punches if effective_times[punch.id].date() == day]
 
 
-def register_punch(
-    session: Session, user_id: int, tipo_registro: str, origem: str = "web"
-) -> RegistroPonto:
-    if tipo_registro not in PUNCH_SEQUENCE:
-        raise PontoError("Tipo de marcação inválido.")
-    if origem not in {"web", "mobile"}:
-        raise PontoError("Origem de marcação inválida.")
-
-    account = session.scalar(select(Usuario).where(Usuario.id == user_id).with_for_update())
-    if account is None or not account.ativo:
-        raise PontoError("Conta não encontrada ou inativa.")
-
-    timestamp = now_local()
-    existing_punches = list(
-        session.scalars(
-            select(RegistroPonto)
-            .where(RegistroPonto.usuario_id == user_id)
-            .order_by(RegistroPonto.data_hora, RegistroPonto.id)
-        )
-    )
-    effective_times = effective_punch_times(session, user_id, existing_punches)
+def _expected_punch_type(
+    existing_punches: list[RegistroPonto],
+    effective_times: dict[int, datetime],
+    timestamp: datetime,
+) -> str:
     ordered_punches = sorted(
         existing_punches,
         key=lambda punch: (effective_times[punch.id], punch.id),
@@ -203,6 +187,57 @@ def register_punch(
             if last_kind != PUNCH_SEQUENCE[-1]
             else ""
         )
+    return expected_type
+
+
+def get_next_punch_type(session: Session, user_id: int) -> str | None:
+    account = session.scalar(
+        select(Usuario).where(
+            Usuario.id == user_id,
+            Usuario.ativo.is_(True),
+            Usuario.perfil == "funcionario",
+        )
+    )
+    if account is None:
+        raise PontoError("Conta não encontrada ou inativa.")
+
+    existing_punches = list(
+        session.scalars(
+            select(RegistroPonto)
+            .where(RegistroPonto.usuario_id == user_id)
+            .order_by(RegistroPonto.data_hora, RegistroPonto.id)
+        )
+    )
+    effective_times = effective_punch_times(session, user_id, existing_punches)
+    return _expected_punch_type(existing_punches, effective_times, now_local()) or None
+
+
+def register_punch(
+    session: Session, user_id: int, tipo_registro: str, origem: str = "web"
+) -> RegistroPonto:
+    if tipo_registro not in PUNCH_SEQUENCE:
+        raise PontoError("Tipo de marcação inválido.")
+    if origem not in {"web", "mobile", "acesso_rapido"}:
+        raise PontoError("Origem de marcação inválida.")
+
+    account = session.scalar(select(Usuario).where(Usuario.id == user_id).with_for_update())
+    if account is None or not account.ativo:
+        raise PontoError("Conta não encontrada ou inativa.")
+    if origem == "acesso_rapido" and (
+        account.perfil != "funcionario" or account.pin_ponto_hash is None
+    ):
+        raise PontoError("Acesso rápido disponível apenas para funcionários.")
+
+    timestamp = now_local()
+    existing_punches = list(
+        session.scalars(
+            select(RegistroPonto)
+            .where(RegistroPonto.usuario_id == user_id)
+            .order_by(RegistroPonto.data_hora, RegistroPonto.id)
+        )
+    )
+    effective_times = effective_punch_times(session, user_id, existing_punches)
+    expected_type = _expected_punch_type(existing_punches, effective_times, timestamp)
     if expected_type != tipo_registro:
         raise PontoError(
             f"Marcação fora de sequência. Próxima marcação esperada: "

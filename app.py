@@ -2,6 +2,7 @@
 
 import logging
 from pathlib import Path
+import time
 
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,6 +18,11 @@ from services.auth_service import (
     get_active_user,
     register_user,
 )
+from services.quick_access_service import (
+    QuickAccessError,
+    authenticate_quick_access,
+    get_quick_access_user,
+)
 from components.sidebar import render_account_header
 from services.notificacao_service import count_unread_notifications
 from services.password_reset_service import (
@@ -28,6 +34,11 @@ from services.password_reset_service import (
 from services.session_service import (
     create_remember_token,
     get_remembered_user_id,
+)
+from services.ponto_service import (
+    PontoError,
+    get_next_punch_type,
+    register_punch,
 )
 from utils.accessibility import (
     apply_accessibility_preferences,
@@ -53,8 +64,74 @@ from components.session_cookie import (
 
 apply_mobile_layout()
 
-CONSENT_VERSION = "2026-11-v2"
+CONSENT_VERSION = "2026-12-v1"
 LEGAL_DOCS_DIR = Path(__file__).parent / "docs"
+QUICK_ACCESS_TTL_SECONDS = 120
+
+
+def clear_quick_access_session() -> None:
+    st.session_state.pop("quick_punch_user_id", None)
+    st.session_state.pop("quick_punch_expires_at", None)
+
+
+def render_quick_punch_session() -> bool:
+    user_id = st.session_state.get("quick_punch_user_id")
+    expires_at = st.session_state.get("quick_punch_expires_at")
+    if not isinstance(user_id, int) or not isinstance(expires_at, (int, float)):
+        clear_quick_access_session()
+        return False
+    if expires_at <= time.time():
+        clear_quick_access_session()
+        st.info("O acesso rápido expirou. Informe seu número e PIN novamente.")
+        return False
+
+    try:
+        with session_scope() as session:
+            user = get_quick_access_user(session, user_id)
+            next_type = get_next_punch_type(session, user_id)
+        employee_name = user.nome
+    except QuickAccessError:
+        clear_quick_access_session()
+        st.error("Não foi possível continuar o acesso rápido. Entre novamente.")
+        return False
+    except (SQLAlchemyError, RuntimeError):
+        logger.exception("Falha ao validar acesso rápido ao ponto.")
+        st.error("Não foi possível validar o acesso rápido. Tente novamente.")
+        return True
+
+    st.subheader("Registrar ponto rápido")
+    st.write(f"Funcionário: **{employee_name}**")
+    labels = {
+        "entrada": "Entrada",
+        "saida_intervalo": "Saída para intervalo",
+        "retorno_intervalo": "Retorno do intervalo",
+        "saida": "Saída final",
+    }
+    if next_type is None:
+        st.info("Não há outra marcação disponível para hoje.")
+    elif st.button(
+        labels[next_type], key="quick_punch_submit", type="primary", width="stretch"
+    ):
+        try:
+            with session_scope() as session:
+                punch = register_punch(
+                    session, user_id, next_type, origem="acesso_rapido"
+                )
+            clear_quick_access_session()
+            st.session_state["quick_punch_notice"] = (
+                f"{labels[next_type]} registrada às {punch.data_hora:%H:%M:%S}."
+            )
+            st.rerun()
+        except PontoError as exc:
+            st.warning(str(exc))
+        except (SQLAlchemyError, RuntimeError):
+            logger.exception("Falha ao registrar ponto pelo acesso rápido.")
+            st.error("Não foi possível registrar o ponto. Tente novamente.")
+
+    if st.button("Cancelar", key="quick_punch_cancel"):
+        clear_quick_access_session()
+        st.rerun()
+    return True
 
 
 def restore_remembered_session() -> None:
@@ -141,6 +218,14 @@ def render_login() -> None:
     if st.session_state.pop("password_reset_completed", False):
         st.success("Senha redefinida. Entre com sua nova senha.")
 
+    quick_punch_notice = st.session_state.pop("quick_punch_notice", None)
+    if quick_punch_notice:
+        st.success(quick_punch_notice)
+
+    if st.session_state.get("quick_punch_user_id") is not None:
+        if render_quick_punch_session():
+            return
+
     reset_token = st.query_params.get("reset_token")
     if reset_token:
         st.subheader("Redefinir senha")
@@ -189,7 +274,9 @@ def render_login() -> None:
             st.rerun()
         return
 
-    login_tab, signup_tab = st.tabs(["Entrar", "Criar conta"])
+    login_tab, signup_tab, quick_punch_tab = st.tabs(
+        ["Entrar", "Criar conta", "Acesso rápido ao ponto"]
+    )
 
     with login_tab:
         with st.form("login_form"):
@@ -252,6 +339,45 @@ def render_login() -> None:
             except (SQLAlchemyError, RuntimeError):
                 logger.exception("Falha de banco de dados durante o cadastro.")
                 st.error("Não foi possível criar sua conta. Verifique a conexão com o banco.")
+
+    with quick_punch_tab:
+        st.write(
+            "Use esta opção somente no terminal interno. Ela permite registrar "
+            "uma marcação, sem abrir o restante do sistema."
+        )
+        st.caption(
+            "Seu número de acesso aparece em Configurações pessoais. "
+            "O PIN precisa ser criado após entrar com seu e-mail e senha."
+        )
+        with st.form("quick_punch_login_form"):
+            employee_number = st.text_input(
+                "Número de acesso rápido", input_mode="numeric"
+            )
+            quick_pin = st.text_input(
+                "PIN de 4 dígitos",
+                type="password",
+                max_chars=4,
+                autocomplete="current-password",
+            )
+            quick_submitted = st.form_submit_button(
+                "Continuar", type="primary", width="stretch"
+            )
+        if quick_submitted:
+            try:
+                with session_scope() as session:
+                    user = authenticate_quick_access(
+                        session, employee_number, quick_pin
+                    )
+                st.session_state["quick_punch_user_id"] = user.id
+                st.session_state["quick_punch_expires_at"] = (
+                    time.time() + QUICK_ACCESS_TTL_SECONDS
+                )
+                st.rerun()
+            except QuickAccessError as exc:
+                st.warning(str(exc))
+            except (SQLAlchemyError, RuntimeError):
+                logger.exception("Falha ao autenticar acesso rápido ao ponto.")
+                st.error("Não foi possível verificar o acesso rápido. Tente novamente.")
 
     with st.expander("Esqueci a senha"):
         try:
@@ -319,6 +445,9 @@ if not consent_accepted:
         "remembered_session_checked",
         "monthly_report_result",
         "admin_reset_link_result",
+        "quick_punch_user_id",
+        "quick_punch_expires_at",
+        "quick_punch_notice",
     ):
         st.session_state.pop(key, None)
     if consent_choice == "Não":
@@ -331,6 +460,9 @@ elif st.query_params.get("reset_token"):
         "remembered_session_checked",
         "monthly_report_result",
         "admin_reset_link_result",
+        "quick_punch_user_id",
+        "quick_punch_expires_at",
+        "quick_punch_notice",
     ):
         st.session_state.pop(key, None)
     st.session_state["remembered_session_checked"] = True
