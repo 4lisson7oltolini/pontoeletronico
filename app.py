@@ -350,9 +350,7 @@ def render_login() -> None:
             "O PIN precisa ser criado após entrar com seu e-mail e senha."
         )
         with st.form("quick_punch_login_form"):
-            employee_number = st.text_input(
-                "Número de acesso rápido", input_mode="numeric"
-            )
+            employee_number = st.text_input("Número de acesso rápido")
             quick_pin = st.text_input(
                 "PIN de 4 dígitos",
                 type="password",
