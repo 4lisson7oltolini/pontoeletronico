@@ -8,6 +8,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from components.auth import require_user
 from database.connection import session_scope
 from services.jornada_service import JornadaError, get_schedule, save_schedule
+from services.auth_service import AuthenticationError, get_active_user
+from services.quick_access_service import (
+    QuickAccessError,
+    remove_quick_access_pin,
+    set_quick_access_pin,
+)
 from services.preferencias_service import (
     PreferenciasError,
     get_accessibility_preferences,
@@ -21,9 +27,11 @@ user_id, _ = require_user()
 st.title("Configurações pessoais")
 try:
     with session_scope() as session:
+        account = get_active_user(session, user_id)
+        user_role = account.perfil
         schedule = get_schedule(session, user_id)
         preferences = get_accessibility_preferences(session, user_id)
-except (PreferenciasError, SQLAlchemyError, RuntimeError):
+except (AuthenticationError, PreferenciasError, SQLAlchemyError, RuntimeError):
     logger.exception("Falha ao carregar configurações.")
     st.error("Não foi possível carregar suas configurações.")
     st.stop()
@@ -84,6 +92,56 @@ if accessibility_submitted:
     except (SQLAlchemyError, RuntimeError):
         logger.exception("Falha ao salvar preferências de acessibilidade.")
         st.error("Não foi possível salvar suas preferências.")
+
+if user_role == "funcionario":
+    st.divider()
+    st.subheader("Acesso rápido ao ponto")
+    st.info(
+        f"Seu número de acesso rápido é **{user_id}**. "
+        "Use-o junto com o PIN abaixo na tela de entrada."
+    )
+    st.caption(
+        "Esse acesso permite registrar somente a próxima marcação. "
+        "Seu PIN não substitui a senha do login completo."
+    )
+    with st.form("quick_access_pin_form"):
+        quick_access_pin = st.text_input(
+            "Novo PIN (4 dígitos)",
+            type="password",
+            max_chars=4,
+            autocomplete="new-password",
+        )
+        quick_access_pin_confirmation = st.text_input(
+            "Confirme o PIN",
+            type="password",
+            max_chars=4,
+            autocomplete="new-password",
+        )
+        save_pin = st.form_submit_button("Salvar PIN", type="primary")
+        remove_pin = st.form_submit_button("Remover PIN")
+    if save_pin:
+        if quick_access_pin != quick_access_pin_confirmation:
+            st.warning("Os PINs não conferem.")
+        else:
+            try:
+                with session_scope() as session:
+                    set_quick_access_pin(session, user_id, quick_access_pin)
+                st.success("PIN do acesso rápido atualizado.")
+            except QuickAccessError as exc:
+                st.warning(str(exc))
+            except (SQLAlchemyError, RuntimeError):
+                logger.exception("Falha ao salvar PIN do acesso rápido.")
+                st.error("Não foi possível salvar o PIN.")
+    if remove_pin:
+        try:
+            with session_scope() as session:
+                remove_quick_access_pin(session, user_id)
+            st.success("Acesso rápido removido.")
+        except QuickAccessError as exc:
+            st.warning(str(exc))
+        except (SQLAlchemyError, RuntimeError):
+            logger.exception("Falha ao remover PIN do acesso rápido.")
+            st.error("Não foi possível remover o PIN.")
 
 st.divider()
 st.subheader("Jornada de referência")

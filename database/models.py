@@ -39,6 +39,13 @@ class Usuario(Base):
     nome: Mapped[str] = mapped_column(String(120), nullable=False)
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     senha_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    pin_ponto_hash: Mapped[str | None] = mapped_column(String(255))
+    pin_ponto_falhas: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    pin_ponto_bloqueado_ate: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     perfil: Mapped[str] = mapped_column(
         String(16), nullable=False, default="funcionario", server_default="funcionario"
