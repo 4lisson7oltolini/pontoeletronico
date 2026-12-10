@@ -191,6 +191,7 @@ def request_work_area_map(
         },
         key=key,
         default={"selection": None},
+        on_selection_change=lambda: None,
     )
     selection = getattr(result, "selection", None)
     return selection if isinstance(selection, dict) else None

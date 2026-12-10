@@ -57,6 +57,7 @@ def request_geolocation(key: str) -> dict | None:
         data={"requested": True},
         key=key,
         default={"location": None},
+        on_location_change=lambda: None,
     )
     location = getattr(result, "location", None)
     return location if isinstance(location, dict) else None
