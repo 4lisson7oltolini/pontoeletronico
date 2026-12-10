@@ -91,6 +91,10 @@ alembic upgrade head
 
 O sistema pode exigir que o navegador compartilhe a localização antes de registrar ponto no ambiente web ou no acesso rápido por PIN. O administrador cadastra áreas de trabalho em **Administração**, informando nome, latitude, longitude e raio em metros.
 
+- O cadastro pode usar o mapa Leaflet com dados do OpenStreetMap.
+- É possível buscar um endereço ou clicar/arrastar o marcador no mapa.
+- Não é necessário criar conta ou chave paga para o mapa.
+- A busca usa o serviço público Nominatim e está sujeita às condições e limites desse serviço.
 - O raio padrão é 300 metros.
 - Coordenadas e precisão são validadas no servidor, não apenas no navegador.
 - A localização precisa ter precisão de até 100 metros e até dois minutos de idade.

@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from components.auth import require_user
 from components.password_reset import render_admin_reset_links
+from components.work_area_map import request_work_area_map
 from database.connection import session_scope
 from services.admin_service import (
 	USER_ROLES,
@@ -96,25 +97,15 @@ except (AuthorizationError, SQLAlchemyError, RuntimeError):
 	st.error("Não foi possível carregar as áreas.")
 	st.stop()
 
+create_map_selection = request_work_area_map(
+	key="create_work_area_map",
+	latitude=-23.5505,
+	longitude=-46.6333,
+	radius=300,
+)
+
 with st.form("create_work_area_form"):
 	name = st.text_input("Nome da área")
-	col1, col2 = st.columns(2)
-	with col1:
-		latitude = st.number_input(
-			"Latitude",
-			min_value=-90.0,
-			max_value=90.0,
-			value=0.0,
-			format="%.6f",
-		)
-	with col2:
-		longitude = st.number_input(
-			"Longitude",
-			min_value=-180.0,
-			max_value=180.0,
-			value=0.0,
-			format="%.6f",
-		)
 	radius = st.number_input(
 		"Raio autorizado (metros)",
 		min_value=1,
@@ -129,24 +120,29 @@ with st.form("create_work_area_form"):
 	)
 
 if create_area:
-	try:
-		with session_scope() as session:
-			create_work_area(
-				session,
-				admin_id,
-				name,
-				float(latitude),
-				float(longitude),
-				int(radius),
-				active,
-			)
-		st.success("Área de trabalho cadastrada.")
-		st.rerun()
-	except LocationError as exc:
-		st.warning(str(exc))
-	except (AuthorizationError, SQLAlchemyError, RuntimeError):
-		logger.exception("Falha ao cadastrar área de trabalho.")
-		st.error("Não foi possível cadastrar a área.")
+	if not create_map_selection:
+		st.warning("Selecione a posição da área no mapa.")
+	elif not name.strip():
+		st.warning("Informe o nome da área.")
+	else:
+		try:
+			with session_scope() as session:
+				create_work_area(
+					session,
+					admin_id,
+					name,
+					float(create_map_selection["latitude"]),
+					float(create_map_selection["longitude"]),
+					int(radius),
+					active,
+				)
+			st.success("Área de trabalho cadastrada.")
+			st.rerun()
+		except LocationError as exc:
+			st.warning(str(exc))
+		except (AuthorizationError, SQLAlchemyError, RuntimeError):
+			logger.exception("Falha ao cadastrar área de trabalho.")
+			st.error("Não foi possível cadastrar a área.")
 
 if work_areas:
 	st.dataframe(
@@ -170,27 +166,15 @@ if work_areas:
 		area for area in work_areas if area.id == area_labels[selected_label]
 	)
 
+	edit_map_selection = request_work_area_map(
+		key=f"edit_work_area_map_{selected_area.id}",
+		latitude=float(selected_area.latitude),
+		longitude=float(selected_area.longitude),
+		radius=int(selected_area.raio_metros),
+	)
+
 	with st.form("edit_work_area_form"):
 		edit_name = st.text_input("Nome", value=selected_area.nome)
-		edit_col1, edit_col2 = st.columns(2)
-		with edit_col1:
-			edit_latitude = st.number_input(
-				"Latitude da área",
-				min_value=-90.0,
-				max_value=90.0,
-				value=float(selected_area.latitude),
-				format="%.6f",
-				key="edit_work_area_latitude",
-			)
-		with edit_col2:
-			edit_longitude = st.number_input(
-				"Longitude da área",
-				min_value=-180.0,
-				max_value=180.0,
-				value=float(selected_area.longitude),
-				format="%.6f",
-				key="edit_work_area_longitude",
-			)
 		edit_radius = st.number_input(
 			"Raio autorizado (metros)",
 			min_value=1,
@@ -210,22 +194,27 @@ if work_areas:
 		)
 
 	if update_area:
-		try:
-			with session_scope() as session:
-				update_work_area(
-					session,
-					admin_id,
-					selected_area.id,
-					edit_name,
-					float(edit_latitude),
-					float(edit_longitude),
-					int(edit_radius),
-					edit_active,
-				)
-			st.success("Área atualizada.")
-			st.rerun()
-		except LocationError as exc:
-			st.warning(str(exc))
-		except (AuthorizationError, SQLAlchemyError, RuntimeError):
-			logger.exception("Falha ao atualizar área de trabalho.")
-			st.error("Não foi possível atualizar a área.")
+		if not edit_map_selection:
+			st.warning("Selecione a posição da área no mapa.")
+		elif not edit_name.strip():
+			st.warning("Informe o nome da área.")
+		else:
+			try:
+				with session_scope() as session:
+					update_work_area(
+						session,
+						admin_id,
+						selected_area.id,
+						edit_name,
+						float(edit_map_selection["latitude"]),
+						float(edit_map_selection["longitude"]),
+						int(edit_radius),
+						edit_active,
+					)
+				st.success("Área atualizada.")
+				st.rerun()
+			except LocationError as exc:
+				st.warning(str(exc))
+			except (AuthorizationError, SQLAlchemyError, RuntimeError):
+				logger.exception("Falha ao atualizar área de trabalho.")
+				st.error("Não foi possível atualizar a área.")

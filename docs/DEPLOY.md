@@ -48,7 +48,7 @@ Antes de habilitar geolocalização em produção:
 
 1. Aplique `alembic upgrade head`.
 2. Entre como administrador e cadastre pelo menos uma área ativa.
-3. Confirme latitude, longitude e raio no mapa ou pelo navegador.
+3. Confirme latitude, longitude e raio no mapa Leaflet/OpenStreetMap ou pelo navegador.
 4. Teste em HTTPS a partir de um dispositivo físico dentro da área.
 5. Verifique também permissões recusadas, baixa precisão e dispositivos fora da área.
 
