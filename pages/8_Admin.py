@@ -158,7 +158,11 @@ with st.expander("Informar posição manualmente (se o mapa não carregar)"):
 		key=f"create_manual_longitude_{create_latitude:.6f}_{create_longitude:.6f}",
 	)
 
-create_final_selection = create_map_selection
+create_final_selection = create_map_selection or {
+	"latitude": create_latitude,
+	"longitude": create_longitude,
+	"radius": 300,
+}
 if (
 	abs(create_manual_latitude - create_latitude) > 0.000001
 	or abs(create_manual_longitude - create_longitude) > 0.000001
@@ -185,9 +189,7 @@ with st.form("create_work_area_form"):
 	)
 
 if create_area:
-	if not create_final_selection:
-		st.warning("Selecione a posição da área no mapa.")
-	elif not name.strip():
+	if not name.strip():
 		st.warning("Informe o nome da área.")
 	else:
 		try:
@@ -290,7 +292,11 @@ if work_areas:
 			key=f"edit_manual_longitude_{selected_area.id}_{edit_latitude:.6f}_{edit_longitude:.6f}",
 		)
 
-	edit_final_selection = edit_map_selection
+	edit_final_selection = edit_map_selection or {
+		"latitude": edit_latitude,
+		"longitude": edit_longitude,
+		"radius": int(selected_area.raio_metros),
+	}
 	if (
 		abs(edit_manual_latitude - edit_latitude) > 0.000001
 		or abs(edit_manual_longitude - edit_longitude) > 0.000001
@@ -322,9 +328,7 @@ if work_areas:
 		)
 
 	if update_area:
-		if not edit_final_selection:
-			st.warning("Selecione a posição da área no mapa.")
-		elif not edit_name.strip():
+		if not edit_name.strip():
 			st.warning("Informe o nome da área.")
 		else:
 			try:
