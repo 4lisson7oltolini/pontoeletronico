@@ -2,6 +2,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from database.models import AjustePonto, RegistroPonto
 from services.auth_service import register_user
@@ -13,13 +14,24 @@ from services.ponto_service import (
     latest_punch,
     register_punch,
 )
+from services.location_service import LocationError
 
 
 def test_punch_sequence_is_enforced(session, monkeypatch):
     user = register_user(session, "Ana Silva", "ana@example.com", "senha-segura-123")
+    timestamps = iter(
+        [
+            datetime(2026, 11, 10, 9, 0, tzinfo=ZoneInfo("America/Sao_Paulo")),
+            datetime(2026, 11, 10, 12, 0, tzinfo=ZoneInfo("America/Sao_Paulo")),
+            datetime(2026, 11, 10, 12, 30, tzinfo=ZoneInfo("America/Sao_Paulo")),
+            datetime(2026, 11, 10, 13, 0, tzinfo=ZoneInfo("America/Sao_Paulo")),
+            datetime(2026, 11, 10, 17, 0, tzinfo=ZoneInfo("America/Sao_Paulo")),
+            datetime(2026, 11, 10, 18, 0, tzinfo=ZoneInfo("America/Sao_Paulo")),
+        ]
+    )
     monkeypatch.setattr(
         "services.ponto_service.now_local",
-        lambda: datetime(2026, 11, 10, 9, 0, tzinfo=ZoneInfo("America/Sao_Paulo")),
+        lambda: next(timestamps),
     )
     first = register_punch(session, user.id, "entrada")
     assert first.tipo_registro == "entrada"
@@ -59,6 +71,59 @@ def test_punch_rejects_unknown_kind(session):
         register_punch(session, user.id, "invalid")
 
 
+def test_punch_is_denied_when_location_validation_fails(session, monkeypatch):
+    user = register_user(session, "Ana Silva", "ana@example.com", "senha-segura-123")
+    monkeypatch.setattr(
+        "services.ponto_service.validate_punch_location",
+        lambda session, user_id, location: (_ for _ in ()).throw(
+            LocationError("Você está fora das áreas de trabalho autorizadas.")
+        ),
+    )
+
+    with pytest.raises(PontoError, match="fora das áreas"):
+        register_punch(
+            session,
+            user.id,
+            "entrada",
+            location={
+                "latitude": -23.5505,
+                "longitude": -46.6333,
+                "accuracy": 20,
+                "collected_at": 1765371600,
+            },
+        )
+
+
+def test_database_rejects_duplicate_account_timestamp(session):
+    user = register_user(session, "Ana Silva", "ana@example.com", "senha-segura-123")
+    timestamp = datetime(
+        2026,
+        11,
+        10,
+        9,
+        tzinfo=ZoneInfo("America/Sao_Paulo"),
+    )
+    session.add_all(
+        [
+            RegistroPonto(
+                usuario_id=user.id,
+                tipo_registro="entrada",
+                data_hora=timestamp,
+                origem="web",
+                criado_em=timestamp,
+            ),
+            RegistroPonto(
+                usuario_id=user.id,
+                tipo_registro="entrada",
+                data_hora=timestamp,
+                origem="mobile",
+                criado_em=timestamp,
+            ),
+        ]
+    )
+
+    with pytest.raises(IntegrityError):
+        session.commit()
 def test_quick_punch_uses_next_expected_type_and_records_its_origin(
     session, monkeypatch
 ):
@@ -85,7 +150,11 @@ def test_quick_punch_is_limited_to_employee_accounts(session):
         register_punch(session, user.id, "entrada", origem="acesso_rapido")
 
 
-def test_correction_creates_audit_without_overwriting_original(session):
+def test_correction_creates_audit_without_overwriting_original(session, monkeypatch):
+    monkeypatch.setattr(
+        "services.ponto_service.now_local",
+        lambda: datetime(2026, 11, 11, 12, tzinfo=ZoneInfo("America/Sao_Paulo")),
+    )
     user = register_user(session, "Ana Silva", "ana@example.com", "senha-segura-123")
     original_time = datetime(
         2026, 11, 10, 9, 0, tzinfo=ZoneInfo("America/Sao_Paulo")

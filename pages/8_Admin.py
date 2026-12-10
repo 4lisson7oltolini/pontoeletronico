@@ -13,6 +13,12 @@ from services.admin_service import (
 	update_account_access,
 )
 from services.auth_service import AuthorizationError
+from services.location_service import (
+	LocationError,
+	create_work_area,
+	list_work_areas,
+	update_work_area,
+)
 
 logger = logging.getLogger(__name__)
 admin_id, _ = require_user("admin")
@@ -75,3 +81,151 @@ if submitted:
 
 	st.divider()
 	render_admin_reset_links(admin_id)
+
+st.divider()
+st.subheader("Áreas de trabalho")
+st.caption(
+	"Os funcionários só poderão registrar ponto dentro de uma área ativa."
+)
+
+try:
+	with session_scope() as session:
+		work_areas = list_work_areas(session, admin_id)
+except (AuthorizationError, SQLAlchemyError, RuntimeError):
+	logger.exception("Falha ao carregar áreas de trabalho.")
+	st.error("Não foi possível carregar as áreas.")
+	st.stop()
+
+with st.form("create_work_area_form"):
+	name = st.text_input("Nome da área")
+	col1, col2 = st.columns(2)
+	with col1:
+		latitude = st.number_input(
+			"Latitude",
+			min_value=-90.0,
+			max_value=90.0,
+			value=0.0,
+			format="%.6f",
+		)
+	with col2:
+		longitude = st.number_input(
+			"Longitude",
+			min_value=-180.0,
+			max_value=180.0,
+			value=0.0,
+			format="%.6f",
+		)
+	radius = st.number_input(
+		"Raio autorizado (metros)",
+		min_value=1,
+		max_value=10000,
+		value=300,
+		step=50,
+	)
+	active = st.checkbox("Área ativa", value=True)
+	create_area = st.form_submit_button(
+		"Cadastrar área",
+		type="primary",
+	)
+
+if create_area:
+	try:
+		with session_scope() as session:
+			create_work_area(
+				session,
+				admin_id,
+				name,
+				float(latitude),
+				float(longitude),
+				int(radius),
+				active,
+			)
+		st.success("Área de trabalho cadastrada.")
+		st.rerun()
+	except LocationError as exc:
+		st.warning(str(exc))
+	except (AuthorizationError, SQLAlchemyError, RuntimeError):
+		logger.exception("Falha ao cadastrar área de trabalho.")
+		st.error("Não foi possível cadastrar a área.")
+
+if work_areas:
+	st.dataframe(
+		[
+			{
+				"Nome": area.nome,
+				"Latitude": float(area.latitude),
+				"Longitude": float(area.longitude),
+				"Raio (m)": area.raio_metros,
+				"Ativa": "Sim" if area.ativo else "Não",
+			}
+			for area in work_areas
+		],
+		hide_index=True,
+		width="stretch",
+	)
+
+	area_labels = {area.nome: area.id for area in work_areas}
+	selected_label = st.selectbox("Área para editar", list(area_labels))
+	selected_area = next(
+		area for area in work_areas if area.id == area_labels[selected_label]
+	)
+
+	with st.form("edit_work_area_form"):
+		edit_name = st.text_input("Nome", value=selected_area.nome)
+		edit_col1, edit_col2 = st.columns(2)
+		with edit_col1:
+			edit_latitude = st.number_input(
+				"Latitude da área",
+				min_value=-90.0,
+				max_value=90.0,
+				value=float(selected_area.latitude),
+				format="%.6f",
+				key="edit_work_area_latitude",
+			)
+		with edit_col2:
+			edit_longitude = st.number_input(
+				"Longitude da área",
+				min_value=-180.0,
+				max_value=180.0,
+				value=float(selected_area.longitude),
+				format="%.6f",
+				key="edit_work_area_longitude",
+			)
+		edit_radius = st.number_input(
+			"Raio autorizado (metros)",
+			min_value=1,
+			max_value=10000,
+			value=int(selected_area.raio_metros),
+			step=50,
+			key="edit_work_area_radius",
+		)
+		edit_active = st.checkbox(
+			"Área ativa",
+			value=selected_area.ativo,
+			key="edit_work_area_active",
+		)
+		update_area = st.form_submit_button(
+			"Salvar área",
+			type="primary",
+		)
+
+	if update_area:
+		try:
+			with session_scope() as session:
+				update_work_area(
+					session,
+					admin_id,
+					selected_area.id,
+					edit_name,
+					float(edit_latitude),
+					float(edit_longitude),
+					int(edit_radius),
+					edit_active,
+				)
+			st.success("Área atualizada.")
+			st.rerun()
+		except LocationError as exc:
+			st.warning(str(exc))
+		except (AuthorizationError, SQLAlchemyError, RuntimeError):
+			logger.exception("Falha ao atualizar área de trabalho.")
+			st.error("Não foi possível atualizar a área.")

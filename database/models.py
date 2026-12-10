@@ -79,6 +79,32 @@ class Usuario(Base):
     )
 
 
+class AreaTrabalho(Base):
+    __tablename__ = "areas_trabalho"
+    __table_args__ = (
+        CheckConstraint(
+            "latitude BETWEEN -90 AND 90",
+            name="ck_areas_trabalho_latitude",
+        ),
+        CheckConstraint(
+            "longitude BETWEEN -180 AND 180",
+            name="ck_areas_trabalho_longitude",
+        ),
+        CheckConstraint(
+            "raio_metros > 0",
+            name="ck_areas_trabalho_raio",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    latitude: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    longitude: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    raio_metros: Mapped[int] = mapped_column(Integer, nullable=False, default=300)
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class RegistroPonto(Base):
     __tablename__ = "registros_ponto"
     __table_args__ = (
@@ -88,6 +114,11 @@ class RegistroPonto(Base):
             name="ck_registros_ponto_tipo",
         ),
         UniqueConstraint("id", "usuario_id", name="uq_registros_ponto_id_usuario"),
+        UniqueConstraint(
+            "usuario_id",
+            "data_hora",
+            name="uq_registros_ponto_usuario_horario",
+        ),
         Index("ix_registros_ponto_usuario_data", "usuario_id", "data_hora"),
     )
 
@@ -101,6 +132,48 @@ class RegistroPonto(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     usuario: Mapped[Usuario] = relationship(back_populates="registros_ponto")
+
+
+class EvidenciaLocalizacao(Base):
+    __tablename__ = "evidencias_localizacao"
+    __table_args__ = (
+        Index(
+            "ix_evidencias_localizacao_ponto",
+            "registro_ponto_id",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registro_ponto_id: Mapped[int] = mapped_column(
+        ForeignKey("registros_ponto.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("usuarios.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    area_id: Mapped[int | None] = mapped_column(
+        ForeignKey("areas_trabalho.id", ondelete="SET NULL")
+    )
+    latitude: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    longitude: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    precisao_metros: Mapped[Decimal] = mapped_column(
+        Numeric(8, 2),
+        nullable=False,
+    )
+    distancia_metros: Mapped[Decimal] = mapped_column(
+        Numeric(8, 2),
+        nullable=False,
+    )
+    coletada_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+    validada_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
 
 
 class Folga(Base):
