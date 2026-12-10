@@ -140,6 +140,35 @@ create_map_selection = request_work_area_map(
 	radius=300,
 )
 
+with st.expander("Informar posição manualmente (se o mapa não carregar)"):
+	create_manual_latitude = st.number_input(
+		"Latitude",
+		min_value=-90.0,
+		max_value=90.0,
+		value=create_latitude,
+		format="%.6f",
+		key=f"create_manual_latitude_{create_latitude:.6f}_{create_longitude:.6f}",
+	)
+	create_manual_longitude = st.number_input(
+		"Longitude",
+		min_value=-180.0,
+		max_value=180.0,
+		value=create_longitude,
+		format="%.6f",
+		key=f"create_manual_longitude_{create_latitude:.6f}_{create_longitude:.6f}",
+	)
+
+create_final_selection = create_map_selection
+if (
+	abs(create_manual_latitude - create_latitude) > 0.000001
+	or abs(create_manual_longitude - create_longitude) > 0.000001
+):
+	create_final_selection = {
+		"latitude": create_manual_latitude,
+		"longitude": create_manual_longitude,
+		"radius": 300,
+	}
+
 with st.form("create_work_area_form"):
 	name = st.text_input("Nome da área")
 	radius = st.number_input(
@@ -156,7 +185,7 @@ with st.form("create_work_area_form"):
 	)
 
 if create_area:
-	if not create_map_selection:
+	if not create_final_selection:
 		st.warning("Selecione a posição da área no mapa.")
 	elif not name.strip():
 		st.warning("Informe o nome da área.")
@@ -167,8 +196,8 @@ if create_area:
 					session,
 					admin_id,
 					name,
-					float(create_map_selection["latitude"]),
-					float(create_map_selection["longitude"]),
+					float(create_final_selection["latitude"]),
+					float(create_final_selection["longitude"]),
 					int(radius),
 					active,
 				)
@@ -243,6 +272,35 @@ if work_areas:
 		radius=int(selected_area.raio_metros),
 	)
 
+	with st.expander("Informar posição manualmente (se o mapa não carregar)"):
+		edit_manual_latitude = st.number_input(
+			"Latitude",
+			min_value=-90.0,
+			max_value=90.0,
+			value=edit_latitude,
+			format="%.6f",
+			key=f"edit_manual_latitude_{selected_area.id}_{edit_latitude:.6f}_{edit_longitude:.6f}",
+		)
+		edit_manual_longitude = st.number_input(
+			"Longitude",
+			min_value=-180.0,
+			max_value=180.0,
+			value=edit_longitude,
+			format="%.6f",
+			key=f"edit_manual_longitude_{selected_area.id}_{edit_latitude:.6f}_{edit_longitude:.6f}",
+		)
+
+	edit_final_selection = edit_map_selection
+	if (
+		abs(edit_manual_latitude - edit_latitude) > 0.000001
+		or abs(edit_manual_longitude - edit_longitude) > 0.000001
+	):
+		edit_final_selection = {
+			"latitude": edit_manual_latitude,
+			"longitude": edit_manual_longitude,
+			"radius": int(selected_area.raio_metros),
+		}
+
 	with st.form("edit_work_area_form"):
 		edit_name = st.text_input("Nome", value=selected_area.nome)
 		edit_radius = st.number_input(
@@ -264,7 +322,7 @@ if work_areas:
 		)
 
 	if update_area:
-		if not edit_map_selection:
+		if not edit_final_selection:
 			st.warning("Selecione a posição da área no mapa.")
 		elif not edit_name.strip():
 			st.warning("Informe o nome da área.")
@@ -276,8 +334,8 @@ if work_areas:
 						admin_id,
 						selected_area.id,
 						edit_name,
-						float(edit_map_selection["latitude"]),
-						float(edit_map_selection["longitude"]),
+						float(edit_final_selection["latitude"]),
+						float(edit_final_selection["longitude"]),
 						int(edit_radius),
 						edit_active,
 					)
