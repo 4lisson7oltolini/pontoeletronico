@@ -24,6 +24,7 @@ from services.quick_access_service import (
     get_quick_access_user,
 )
 from components.sidebar import render_account_header
+from components.geolocation import request_geolocation
 from services.notificacao_service import count_unread_notifications
 from services.password_reset_service import (
     PasswordResetError,
@@ -101,6 +102,14 @@ def render_quick_punch_session() -> bool:
 
     st.subheader("Registrar ponto rápido")
     st.write(f"Funcionário: **{employee_name}**")
+    st.caption("Ative a localização para autorizar a marcação.")
+    location = request_geolocation(
+        f"quick_punch_geolocation_{user_id}"
+    )
+    if isinstance(location, dict) and location.get("error"):
+        st.error(location["error"])
+    elif location is not None:
+        st.success("Localização coletada.")
     labels = {
         "entrada": "Entrada",
         "saida_intervalo": "Saída para intervalo",
@@ -115,7 +124,11 @@ def render_quick_punch_session() -> bool:
         try:
             with session_scope() as session:
                 punch = register_punch(
-                    session, user_id, next_type, origem="acesso_rapido"
+                    session,
+                    user_id,
+                    next_type,
+                    origem="acesso_rapido",
+                    location=location,
                 )
             clear_quick_access_session()
             st.session_state["quick_punch_notice"] = (
@@ -350,9 +363,7 @@ def render_login() -> None:
             "O PIN precisa ser criado após entrar com seu e-mail e senha."
         )
         with st.form("quick_punch_login_form"):
-            employee_number = st.text_input(
-                "Número de acesso rápido", input_mode="numeric"
-            )
+            employee_number = st.text_input("Número de acesso rápido")
             quick_pin = st.text_input(
                 "PIN de 4 dígitos",
                 type="password",

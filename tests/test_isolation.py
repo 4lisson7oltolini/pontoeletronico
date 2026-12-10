@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -8,6 +9,10 @@ from services.ponto_service import PontoError, correct_punch, list_punches
 
 
 def test_accounts_cannot_read_or_change_each_others_records(session, monkeypatch):
+    monkeypatch.setattr(
+        "services.ponto_service.now_local",
+        lambda: datetime(2026, 11, 11, 12, tzinfo=ZoneInfo("America/Sao_Paulo")),
+    )
     first = register_user(session, "Conta Um", "um@example.com", "senha-conta-um-123")
     second = register_user(session, "Conta Dois", "dois@example.com", "senha-conta-dois-123")
     first_day_off = plan_day_off(session, first.id, date(2026, 12, 25))
@@ -15,9 +20,6 @@ def test_accounts_cannot_read_or_change_each_others_records(session, monkeypatch
     assert list_days_off(session, second.id) == []
     with pytest.raises(FolgaError, match="não encontrada"):
         update_day_off(session, second.id, first_day_off.id, "cancelada")
-
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
 
     from database.models import RegistroPonto
 

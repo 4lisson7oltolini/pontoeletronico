@@ -38,6 +38,9 @@ O primeiro acesso permite criar uma conta individual. Não há usuário ou dados
 | Variável | Obrigatória | Descrição |
 |---|---|---|
 | `DATABASE_URL` | Sim | URL SQLAlchemy do PostgreSQL, por exemplo `postgresql+psycopg://usuario:senha@localhost:5432/ponto_facil`. |
+| `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW` | Não | Pool SQLAlchemy; padrões `2` e `1`. |
+| `DATABASE_POOL_TIMEOUT`, `DATABASE_POOL_RECYCLE`, `DATABASE_CONNECT_TIMEOUT` | Não | Timeout do pool, reciclagem da conexão e timeout TCP; padrões `30`, `1800` e `10` segundos. |
+| `BACKUP_ENCRYPTION_KEY` | Backup local | Chave forte usada pelo GPG para criptografar dumps. Nunca a envie ao repositório. |
 | `APP_TIMEZONE` | Não | Fuso usado para registros e relatórios; padrão `America/Sao_Paulo`. |
 | `SESSION_SECRET` | Recomendada | Chave aleatória persistente para assinar a sessão lembrada. Gere com `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Sem ela, sessões serão invalidadas ao reiniciar o processo ou trocar de instância. |
 | `APP_BASE_URL` | Para redefinição | URL pública do app, sem query string; use HTTPS em produção. Usada nos links de redefinição. |
@@ -83,6 +86,24 @@ Ao atualizar uma instalação existente, aplique as novas migrações antes de i
 ```powershell
 alembic upgrade head
 ```
+
+## Localização para registro de ponto
+
+O sistema pode exigir que o navegador compartilhe a localização antes de registrar ponto no ambiente web ou no acesso rápido por PIN. O administrador cadastra áreas de trabalho em **Administração**, informando nome, latitude, longitude e raio em metros.
+
+- O cadastro pode usar o mapa Leaflet com dados do OpenStreetMap.
+- É possível buscar um endereço ou clicar/arrastar o marcador no mapa.
+- Não é necessário criar conta ou chave paga para o mapa.
+- A busca usa o serviço público Nominatim e está sujeita às condições e limites desse serviço.
+- O raio padrão é 300 metros.
+- Coordenadas e precisão são validadas no servidor, não apenas no navegador.
+- A localização precisa ter precisão de até 100 metros e até dois minutos de idade.
+- Fora da área, sem localização ou sem permissão do navegador, o ponto é bloqueado.
+- Tentativas bloqueadas são auditadas sem armazenar coordenadas no log.
+- A marcação aceita localizações dentro de qualquer área ativa.
+- Evidências aprovadas ficam associadas ao registro de ponto.
+
+O recurso depende de HTTPS e pode ser impedido por navegadores sem GPS, permissões recusadas, modo anônimo restrito ou aplicativos que simulam localização. A geolocalização reduz registros fora do ambiente, mas não substitui controles legais, físicos ou políticas internas.
 
 ## Ajustes retroativos e acessibilidade
 

@@ -13,6 +13,28 @@ from streamlit.errors import StreamlitSecretNotFoundError
 load_dotenv()
 
 
+def _positive_int_setting(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    try:
+        parsed = int(value)
+    except ValueError:
+        return default
+    return parsed if parsed > 0 else default
+
+
+def _nonnegative_int_setting(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    try:
+        parsed = int(value)
+    except ValueError:
+        return default
+    return parsed if parsed >= 0 else default
+
+
 def get_database_url() -> str:
     """Read the database URL from the environment or Streamlit secrets."""
     database_url = os.getenv("DATABASE_URL")
@@ -40,7 +62,15 @@ def get_database_url() -> str:
 @lru_cache(maxsize=1)
 def get_engine() -> Engine:
     """Create the application engine once per process."""
-    return create_engine(get_database_url(), pool_pre_ping=True)
+    return create_engine(
+        get_database_url(),
+        pool_pre_ping=True,
+        pool_size=_positive_int_setting("DATABASE_POOL_SIZE", 2),
+        max_overflow=_nonnegative_int_setting("DATABASE_MAX_OVERFLOW", 1),
+        pool_timeout=_positive_int_setting("DATABASE_POOL_TIMEOUT", 30),
+        pool_recycle=_positive_int_setting("DATABASE_POOL_RECYCLE", 1800),
+        connect_args={"connect_timeout": _positive_int_setting("DATABASE_CONNECT_TIMEOUT", 10)},
+    )
 
 
 @lru_cache(maxsize=1)
@@ -54,5 +84,9 @@ def session_scope() -> Iterator[Session]:
     session = get_session_factory()()
     try:
         yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
     finally:
         session.close()

@@ -10,3 +10,4 @@ htmlcov/
 .ruff_cache/
 .streamlit/secrets.toml
 *.log
+backups/

@@ -3,10 +3,16 @@
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database.models import AjustePonto, RegistroPonto, Usuario
 from services.audit_service import record_audit_event
+from services.location_service import (
+    LocationError,
+    record_location_evidence,
+    validate_punch_location,
+)
 from utils.datetime_utils import app_timezone, now_local
 
 PUNCH_SEQUENCE = ("entrada", "saida_intervalo", "retorno_intervalo", "saida")
@@ -213,7 +219,11 @@ def get_next_punch_type(session: Session, user_id: int) -> str | None:
 
 
 def register_punch(
-    session: Session, user_id: int, tipo_registro: str, origem: str = "web"
+    session: Session,
+    user_id: int,
+    tipo_registro: str,
+    origem: str = "web",
+    location: dict | None = None,
 ) -> RegistroPonto:
     if tipo_registro not in PUNCH_SEQUENCE:
         raise PontoError("Tipo de marcação inválido.")
@@ -229,6 +239,24 @@ def register_punch(
         raise PontoError("Acesso rápido disponível apenas para funcionários.")
 
     timestamp = now_local()
+    try:
+        area, latitude, longitude, accuracy = validate_punch_location(
+            session,
+            user_id,
+            location,
+        )
+    except LocationError as exc:
+        record_audit_event(
+            session,
+            "punch.location_denied",
+            actor_id=user_id,
+            target_id=user_id,
+            entity="registro_ponto",
+            details={"origin": origem, "reason": str(exc)},
+        )
+        session.commit()
+        raise PontoError(str(exc)) from exc
+
     existing_punches = list(
         session.scalars(
             select(RegistroPonto)
@@ -252,7 +280,21 @@ def register_punch(
         criado_em=timestamp,
     )
     session.add(punch)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise PontoError("Já existe uma marcação neste mesmo horário.") from exc
+    record_location_evidence(
+        session,
+        punch.id,
+        user_id,
+        location,
+        area,
+        latitude,
+        longitude,
+        accuracy,
+    )
     record_audit_event(
         session,
         "punch.registered",
@@ -293,7 +335,6 @@ def _stage_punch_correction(
     if not reason or len(reason) > 1000:
         raise PontoError("A justificativa é obrigatória (até 1000 caracteres).")
     corrected_local = _to_local(corrected_at)
-    _validate_retroactive_date(corrected_local.date())
 
     account = session.scalar(
         select(Usuario).where(Usuario.id == user_id).with_for_update()
@@ -307,6 +348,7 @@ def _stage_punch_correction(
     )
     if punch is None:
         raise PontoError("Registro não encontrado.")
+    _validate_retroactive_date(corrected_local.date())
     current_time = effective_punch_times(session, user_id, [punch])[punch.id]
     _validate_retroactive_date(current_time.date())
     day_punches = _punches_for_day(session, user_id, corrected_local.date())

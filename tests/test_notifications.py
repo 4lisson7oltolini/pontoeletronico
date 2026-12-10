@@ -25,6 +25,7 @@ def _rh_user(session):
 
 def test_request_and_decision_notify_relevant_accounts(session, monkeypatch):
     monkeypatch.setattr("services.solicitacao_service.now_local", lambda: TODAY)
+    monkeypatch.setattr("services.ponto_service.now_local", lambda: TODAY)
     employee = register_user(
         session, "Funcionária", "func@example.com", "senha-func-segura-123"
     )
