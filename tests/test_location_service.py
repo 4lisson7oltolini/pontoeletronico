@@ -1,7 +1,5 @@
 from datetime import datetime
 from decimal import Decimal
-from time import time
-from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -10,10 +8,38 @@ from services.auth_service import register_admin_user
 from services.location_service import (
     LocationError,
     create_work_area,
+    geocode_address,
     haversine_meters,
     validate_punch_location,
 )
 from utils.datetime_utils import app_timezone
+
+
+def test_geocode_address_returns_coordinates(monkeypatch):
+    payload = (
+        '[{"lat":"-23.550520","lon":"-46.633308",'
+        '"display_name":"Avenida Paulista, Sao Paulo"}]'
+    ).encode("utf-8")
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def read(self):
+            return payload
+
+    monkeypatch.setattr(
+        "services.location_service.urlopen",
+        lambda request, timeout: FakeResponse(),
+    )
+
+    results = geocode_address("Avenida Paulista, Sao Paulo")
+
+    assert results[0]["latitude"] == pytest.approx(-23.550520)
+    assert results[0]["longitude"] == pytest.approx(-46.633308)
 
 
 def test_haversine_calculates_zero_and_known_distance():

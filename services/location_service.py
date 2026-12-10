@@ -1,6 +1,9 @@
 """Work-area geofence validation and administration."""
 
 import math
+import json
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -20,6 +23,58 @@ MAX_LOCATION_AGE_SECONDS = 120
 
 class LocationError(ValueError):
     pass
+
+
+def geocode_address(address: str) -> list[dict[str, str | float]]:
+    query = address.strip()
+    if not query:
+        raise LocationError("Informe o endereço da área.")
+    if len(query) > 300:
+        raise LocationError("O endereço informado é muito longo.")
+
+    parameters = urlencode(
+        {
+            "q": query,
+            "format": "json",
+            "limit": "5",
+            "addressdetails": "1",
+            "accept-language": "pt-BR",
+        }
+    )
+    request = Request(
+        f"https://nominatim.openstreetmap.org/search?{parameters}",
+        headers={
+            "User-Agent": "PontoFacil/1.0",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urlopen(request, timeout=10) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise LocationError(
+            "Não foi possível consultar o endereço. Tente novamente."
+        ) from exc
+
+    results: list[dict[str, str | float]] = []
+    for item in payload if isinstance(payload, list) else []:
+        try:
+            latitude = float(item["lat"])
+            longitude = float(item["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+            continue
+        results.append(
+            {
+                "display_name": str(item.get("display_name") or query),
+                "latitude": latitude,
+                "longitude": longitude,
+            }
+        )
+    if not results:
+        raise LocationError("Endereço não encontrado.")
+    return results
 
 
 def _require_admin(session: Session, actor_id: int) -> None:

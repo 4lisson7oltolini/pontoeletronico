@@ -17,6 +17,7 @@ from services.auth_service import AuthorizationError
 from services.location_service import (
 	LocationError,
 	create_work_area,
+	geocode_address,
 	list_work_areas,
 	update_work_area,
 )
@@ -97,10 +98,45 @@ except (AuthorizationError, SQLAlchemyError, RuntimeError):
 	st.error("Não foi possível carregar as áreas.")
 	st.stop()
 
+with st.form("create_work_area_address_form"):
+	create_address = st.text_input(
+		"Buscar endereço da área",
+		placeholder="Ex.: Avenida Paulista, 1000, São Paulo",
+	)
+	search_create_address = st.form_submit_button(
+		"Buscar no mapa",
+		type="secondary",
+	)
+
+if search_create_address:
+	try:
+		st.session_state["create_work_area_search_results"] = geocode_address(
+			create_address
+		)
+		st.rerun()
+	except LocationError as exc:
+		st.warning(str(exc))
+
+create_latitude = -23.5505
+create_longitude = -46.6333
+create_results = st.session_state.get("create_work_area_search_results", [])
+if create_results:
+	create_labels = {
+		str(result["display_name"]): result for result in create_results
+	}
+	create_selected_label = st.selectbox(
+		"Resultado do endereço",
+		list(create_labels),
+		key="create_work_area_address_result",
+	)
+	create_selected = create_labels[create_selected_label]
+	create_latitude = float(create_selected["latitude"])
+	create_longitude = float(create_selected["longitude"])
+
 create_map_selection = request_work_area_map(
 	key="create_work_area_map",
-	latitude=-23.5505,
-	longitude=-46.6333,
+	latitude=create_latitude,
+	longitude=create_longitude,
 	radius=300,
 )
 
@@ -166,10 +202,44 @@ if work_areas:
 		area for area in work_areas if area.id == area_labels[selected_label]
 	)
 
+	edit_search_key = f"edit_work_area_search_results_{selected_area.id}"
+	with st.form(f"edit_work_area_address_form_{selected_area.id}"):
+		edit_address = st.text_input(
+			"Buscar endereço da área",
+			placeholder="Ex.: Avenida Paulista, 1000, São Paulo",
+			key=f"edit_work_area_address_{selected_area.id}",
+		)
+		search_edit_address = st.form_submit_button(
+			"Buscar no mapa",
+			type="secondary",
+		)
+	if search_edit_address:
+		try:
+			st.session_state[edit_search_key] = geocode_address(edit_address)
+			st.rerun()
+		except LocationError as exc:
+			st.warning(str(exc))
+
+	edit_latitude = float(selected_area.latitude)
+	edit_longitude = float(selected_area.longitude)
+	edit_results = st.session_state.get(edit_search_key, [])
+	if edit_results:
+		edit_labels = {
+			str(result["display_name"]): result for result in edit_results
+		}
+		edit_selected_label = st.selectbox(
+			"Resultado do endereço",
+			list(edit_labels),
+			key=f"edit_work_area_address_result_{selected_area.id}",
+		)
+		edit_selected = edit_labels[edit_selected_label]
+		edit_latitude = float(edit_selected["latitude"])
+		edit_longitude = float(edit_selected["longitude"])
+
 	edit_map_selection = request_work_area_map(
 		key=f"edit_work_area_map_{selected_area.id}",
-		latitude=float(selected_area.latitude),
-		longitude=float(selected_area.longitude),
+		latitude=edit_latitude,
+		longitude=edit_longitude,
 		radius=int(selected_area.raio_metros),
 	)
 

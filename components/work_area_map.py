@@ -7,15 +7,6 @@ WORK_AREA_MAP_COMPONENT = st.components.v2.component(
     "ponto_facil_work_area_map",
     html="""
 <div style="font-family:inherit;">
-    <div style="display:flex;gap:8px;margin-bottom:8px;">
-        <input id="address-search" type="search"
-            placeholder="Buscar endereço"
-            style="flex:1;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
-        <button id="address-button" type="button"
-            style="padding:8px 12px;border:0;border-radius:6px;background:#1e3a8a;color:white;">
-            Buscar
-        </button>
-    </div>
     <div id="work-area-map" style="height:380px;width:100%;border-radius:8px;"></div>
     <div id="work-area-status" style="margin-top:8px;font-size:13px;color:#475569;">
         Clique no mapa ou arraste o marcador para escolher a posição.
@@ -173,6 +164,7 @@ export default function(component) {
     });
 }
 """,
+    isolate_styles=False,
 )
 
 
