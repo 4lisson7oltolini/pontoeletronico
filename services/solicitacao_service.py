@@ -3,6 +3,7 @@
 from datetime import date, datetime, time
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database.models import RegistroPonto, SolicitacaoAjustePonto, Usuario
@@ -262,7 +263,14 @@ def create_exclusion_request(
             "requested_at": request.horario_solicitado.isoformat(),
         },
     )
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise SolicitacaoError(
+            "O banco de dados ainda não está atualizado para exclusões de ponto. "
+            "Atualize a aplicação ou reinicie o servidor após aplicar as migrações."
+        ) from exc
     session.refresh(request)
     return request
 

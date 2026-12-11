@@ -78,6 +78,19 @@ def get_session_factory() -> sessionmaker[Session]:
     return sessionmaker(bind=get_engine(), expire_on_commit=False)
 
 
+@lru_cache(maxsize=1)
+def upgrade_database() -> str:
+    """Apply pending Alembic migrations once per application process."""
+    from alembic import command
+    from alembic.config import Config
+
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    config = Config(os.path.join(project_root, "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", get_database_url().replace("%", "%%"))
+    command.upgrade(config, "head")
+    return "Banco de dados atualizado."
+
+
 @contextmanager
 def session_scope() -> Iterator[Session]:
     """Provide a session and always close it after the request."""

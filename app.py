@@ -7,7 +7,7 @@ import time
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
-from database.connection import session_scope
+from database.connection import session_scope, upgrade_database
 from services.preferencias_service import (
     PreferenciasError,
     get_accessibility_preferences,
@@ -55,6 +55,16 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="auto",
 )
+
+try:
+    upgrade_database()
+except Exception:
+    logger.exception("Falha ao aplicar migrações pendentes.")
+    st.error(
+        "Não foi possível preparar o banco de dados para solicitações de exclusão "
+        "de ponto."
+    )
+    st.stop()
 
 from components.session_cookie import (
     COOKIE_NAME,
