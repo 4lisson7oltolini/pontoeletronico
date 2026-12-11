@@ -385,9 +385,9 @@ def decide_request(
                     day_times,
                     excluded_id=punch.id,
                 )
+                request.registro_ponto_id = None
                 session.delete(punch)
                 session.flush()
-                request.registro_ponto_id = None
         except PontoError as exc:
             session.rollback()
             raise SolicitacaoError(str(exc)) from exc
