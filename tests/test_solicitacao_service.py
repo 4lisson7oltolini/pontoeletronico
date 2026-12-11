@@ -5,7 +5,7 @@ import pytest
 
 from database.models import RegistroPonto
 from services.auth_service import AuthorizationError, register_admin_user, register_user
-from services.ponto_service import effective_punch_times, list_punches
+from services.ponto_service import effective_punch_times, list_punches, register_punch
 from services.relatorio_service import (
     build_monthly_report,
     report_adjustment_revision,
@@ -413,3 +413,44 @@ def test_exclusion_waits_for_approval_and_removes_punch(session, monkeypatch):
     assert decided.status == "aprovada"
     assert decided.registro_ponto_id is None
     assert list_punches(session, employee.id) == []
+
+
+def test_same_day_exclusion_allows_punch_to_be_registered_again(
+    session, monkeypatch
+):
+    _freeze_today(monkeypatch)
+    employee = register_user(
+        session, "Funcionária", "func@example.com", "senha-func-segura-123"
+    )
+    reviewer = _rh_user(session)
+    wrong_punch = register_punch(
+        session,
+        employee.id,
+        "entrada",
+    )
+
+    request = create_exclusion_request(
+        session,
+        employee.id,
+        wrong_punch.id,
+        "Registrei a entrada por engano.",
+    )
+    assert request.status == "pendente"
+    assert len(list_punches(session, employee.id)) == 1
+
+    decide_request(
+        session,
+        reviewer.id,
+        request.id,
+        approve=True,
+        decision_note="Exclusão aprovada para repetir a marcação.",
+    )
+
+    assert list_punches(session, employee.id) == []
+    new_punch = register_punch(
+        session,
+        employee.id,
+        "entrada",
+    )
+    assert new_punch.tipo_registro == "entrada"
+    assert len(list_punches(session, employee.id)) == 1

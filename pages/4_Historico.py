@@ -209,11 +209,21 @@ try:
                         logger.exception("Falha ao registrar ajuste de ponto.")
                         st.error("Não foi possível registrar a correção.")
 
+    cancellation_punches = (
+        [
+            punch
+            for punch in punches
+            if month_start <= effective_times[punch.id].date() <= today
+        ]
+        if not read_only
+        else []
+    )
+    if cancellation_punches:
         st.subheader("Cancelar marcações incorretas")
         st.caption(
             "A exclusão preserva a marcação original até a aprovação do RH/admin."
         )
-        for punch in editable_punches:
+        for punch in cancellation_punches:
             effective_time = effective_times[punch.id]
             with st.expander(
                 f"Excluir — {effective_time:%d/%m/%Y %H:%M} "

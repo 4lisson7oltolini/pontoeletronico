@@ -40,6 +40,18 @@ def _validate_request(day: date, justification: str) -> str:
     return reason
 
 
+def _validate_exclusion_request(day: date, justification: str) -> str:
+    reason = justification.strip()
+    if not reason or len(reason) > 1000:
+        raise SolicitacaoError("A justificativa é obrigatória (até 1000 caracteres).")
+    today = now_local().date()
+    if day > today:
+        raise SolicitacaoError("Não é possível excluir uma marcação futura.")
+    if (day.year, day.month) != (today.year, today.month):
+        raise SolicitacaoError("Solicitações estão disponíveis somente para o mês atual.")
+    return reason
+
+
 def create_missing_punch_request(
     session: Session,
     user_id: int,
@@ -201,7 +213,7 @@ def create_exclusion_request(
         raise SolicitacaoError("Registro não encontrado.")
 
     current_time = effective_punch_times(session, user_id, [punch])[punch.id]
-    reason = _validate_request(current_time.date(), justification)
+    reason = _validate_exclusion_request(current_time.date(), justification)
     duplicate = session.scalar(
         select(SolicitacaoAjustePonto.id).where(
             SolicitacaoAjustePonto.usuario_id == user_id,
@@ -347,7 +359,9 @@ def decide_request(
                 if punch is None:
                     raise PontoError("Registro não encontrado.")
                 current_time = effective_punch_times(session, request.usuario_id, [punch])[punch.id]
-                _validate_request(current_time.date(), request.justificativa)
+                _validate_exclusion_request(
+                    current_time.date(), request.justificativa
+                )
                 day_punches = _punches_for_day(
                     session, request.usuario_id, current_time.date()
                 )
