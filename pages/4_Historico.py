@@ -154,16 +154,16 @@ try:
         [
             punch
             for punch in punches
-            if month_start <= effective_times[punch.id].date() < today
+            if month_start <= effective_times[punch.id].date() <= today
         ]
         if not read_only
         else []
     )
     if editable_punches:
-        st.subheader("Corrigir marcações anteriores")
+        st.subheader("Corrigir marcações")
         st.caption(
             "Correções preservam o horário original e exigem justificativa. "
-            "Somente marcações deste mês, anteriores a hoje, podem ser alteradas."
+            "Somente marcações deste mês, até hoje, podem ser alteradas."
         )
         for punch in editable_punches:
             effective_time = effective_times[punch.id]
@@ -176,7 +176,7 @@ try:
                         "Nova data",
                         value=effective_time.date(),
                         min_value=month_start,
-                        max_value=latest_past_date,
+                        max_value=today,
                         key=f"date_{punch.id}",
                     )
                     corrected_time = st.time_input(

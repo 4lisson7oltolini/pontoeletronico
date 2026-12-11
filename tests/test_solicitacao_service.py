@@ -454,3 +454,35 @@ def test_same_day_exclusion_allows_punch_to_be_registered_again(
     )
     assert new_punch.tipo_registro == "entrada"
     assert len(list_punches(session, employee.id)) == 1
+
+
+def test_same_day_correction_waits_for_approval(session, monkeypatch):
+    _freeze_today(monkeypatch)
+    employee = register_user(
+        session, "Funcionária", "func@example.com", "senha-func-segura-123"
+    )
+    reviewer = _rh_user(session)
+    punch = register_punch(session, employee.id, "entrada")
+
+    request = create_correction_request(
+        session,
+        employee.id,
+        punch.id,
+        datetime(2026, 11, 11, 8, 45, tzinfo=LOCAL),
+        "O ponto foi registrado alguns minutos depois.",
+    )
+
+    assert request.status == "pendente"
+    assert effective_punch_times(session, employee.id, [punch])[punch.id].hour == 12
+
+    decide_request(
+        session,
+        reviewer.id,
+        request.id,
+        approve=True,
+        decision_note="Horário corrigido.",
+    )
+
+    effective_time = effective_punch_times(session, employee.id, [punch])[punch.id]
+    assert effective_time.hour == 8
+    assert effective_time.minute == 45

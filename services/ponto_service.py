@@ -36,6 +36,14 @@ def _validate_retroactive_date(day: date) -> None:
         raise PontoError("Alterações retroativas estão disponíveis somente no mês atual.")
 
 
+def _validate_correction_date(day: date) -> None:
+    today = now_local().date()
+    if day > today:
+        raise PontoError("Não é possível corrigir uma marcação futura.")
+    if (day.year, day.month) != (today.year, today.month):
+        raise PontoError("Correções estão disponíveis somente para o mês atual.")
+
+
 def _latest_adjustments(
     session: Session, user_id: int, punches: list[RegistroPonto]
 ) -> dict[int, AjustePonto]:
@@ -348,9 +356,9 @@ def _stage_punch_correction(
     )
     if punch is None:
         raise PontoError("Registro não encontrado.")
-    _validate_retroactive_date(corrected_local.date())
+    _validate_correction_date(corrected_local.date())
     current_time = effective_punch_times(session, user_id, [punch])[punch.id]
-    _validate_retroactive_date(current_time.date())
+    _validate_correction_date(current_time.date())
     day_punches = _punches_for_day(session, user_id, corrected_local.date())
     day_times = effective_punch_times(session, user_id, day_punches)
     if current_time.date() != corrected_local.date():
