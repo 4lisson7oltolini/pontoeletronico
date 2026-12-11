@@ -65,7 +65,13 @@ else:
 st.subheader("Pedidos pendentes")
 if pending_requests:
 	for request, employee_name, employee_email in pending_requests:
-		operation = "Inclusão esquecida" if request.operacao == "inclusao" else "Correção"
+		operation = (
+			"Inclusão esquecida"
+			if request.operacao == "inclusao"
+			else "Exclusão"
+			if request.operacao == "exclusao"
+			else "Correção"
+		)
 		with st.expander(
 			f"{employee_name} · {operation} · "
 			f"{request.horario_solicitado:%d/%m/%Y %H:%M}"

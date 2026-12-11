@@ -13,6 +13,7 @@ from services.relatorio_service import (
 from services.solicitacao_service import (
     SolicitacaoError,
     create_correction_request,
+    create_exclusion_request,
     create_missing_punch_request,
     decide_request,
     list_employee_requests_for_hr,
@@ -371,3 +372,44 @@ def test_correction_request_rejects_original_punch_outside_current_month(
             datetime(2026, 11, 10, 9, 15, tzinfo=LOCAL),
             "Ajuste de horário.",
         )
+
+
+def test_exclusion_waits_for_approval_and_removes_punch(session, monkeypatch):
+    _freeze_today(monkeypatch)
+    employee = register_user(
+        session, "Funcionária", "func@example.com", "senha-func-segura-123"
+    )
+    reviewer = _rh_user(session)
+    punch = RegistroPonto(
+        usuario_id=employee.id,
+        tipo_registro="entrada",
+        data_hora=datetime(2026, 11, 10, 9, 0, tzinfo=LOCAL),
+        origem="web",
+        criado_em=datetime(2026, 11, 10, 9, 0, tzinfo=LOCAL),
+    )
+    session.add(punch)
+    session.commit()
+
+    request = create_exclusion_request(
+        session,
+        employee.id,
+        punch.id,
+        "A marcação foi feita por engano.",
+    )
+
+    assert request.operacao == "exclusao"
+    assert request.status == "pendente"
+    assert len(list_punches(session, employee.id)) == 1
+    assert len(list_pending_requests(session, reviewer.id)) == 1
+
+    decided = decide_request(
+        session,
+        reviewer.id,
+        request.id,
+        approve=True,
+        decision_note="Exclusão confirmada.",
+    )
+
+    assert decided.status == "aprovada"
+    assert decided.registro_ponto_id is None
+    assert list_punches(session, employee.id) == []

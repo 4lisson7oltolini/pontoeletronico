@@ -24,7 +24,13 @@ def notify_pending_request(
             Usuario.id != request.usuario_id,
         )
     )
-    operation = "inclusão esquecida" if request.operacao == "inclusao" else "correção"
+    operation = (
+        "inclusão esquecida"
+        if request.operacao == "inclusao"
+        else "exclusão"
+        if request.operacao == "exclusao"
+        else "correção"
+    )
     requested_at = request.horario_solicitado.strftime("%d/%m/%Y %H:%M")
     for recipient in recipients:
         session.add(

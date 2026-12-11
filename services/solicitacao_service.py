@@ -16,6 +16,7 @@ from services.ponto_service import (
     PUNCH_SEQUENCE,
     PontoError,
     _punches_for_day,
+    _validate_day_sequence,
     _stage_punch_correction,
     _stage_retroactive_punch,
     effective_punch_times,
@@ -182,6 +183,66 @@ def create_correction_request(
     return request
 
 
+def create_exclusion_request(
+    session: Session,
+    user_id: int,
+    punch_id: int,
+    justification: str,
+) -> SolicitacaoAjustePonto:
+    user = get_active_user(session, user_id)
+    assert_user_role(user, ("funcionario", "rh", "admin"))
+    punch = session.scalar(
+        select(RegistroPonto).where(
+            RegistroPonto.id == punch_id,
+            RegistroPonto.usuario_id == user_id,
+        )
+    )
+    if punch is None:
+        raise SolicitacaoError("Registro não encontrado.")
+
+    current_time = effective_punch_times(session, user_id, [punch])[punch.id]
+    reason = _validate_request(current_time.date(), justification)
+    duplicate = session.scalar(
+        select(SolicitacaoAjustePonto.id).where(
+            SolicitacaoAjustePonto.usuario_id == user_id,
+            SolicitacaoAjustePonto.registro_ponto_id == punch_id,
+            SolicitacaoAjustePonto.operacao == "exclusao",
+            SolicitacaoAjustePonto.status == "pendente",
+        )
+    )
+    if duplicate is not None:
+        raise SolicitacaoError("Já existe um pedido pendente para excluir esse registro.")
+
+    request = SolicitacaoAjustePonto(
+        usuario_id=user_id,
+        registro_ponto_id=punch.id,
+        operacao="exclusao",
+        tipo_registro=punch.tipo_registro,
+        horario_solicitado=current_time,
+        justificativa=reason,
+        criado_em=now_local(),
+    )
+    session.add(request)
+    session.flush()
+    notify_pending_request(session, request, user.nome)
+    record_audit_event(
+        session,
+        "punch_change.requested",
+        actor_id=user_id,
+        target_id=user_id,
+        entity="solicitacao_ajuste_ponto",
+        entity_id=request.id,
+        details={
+            "operation": request.operacao,
+            "punch_type": request.tipo_registro,
+            "requested_at": request.horario_solicitado.isoformat(),
+        },
+    )
+    session.commit()
+    session.refresh(request)
+    return request
+
+
 def list_user_requests(
     session: Session, user_id: int
 ) -> list[SolicitacaoAjustePonto]:
@@ -268,7 +329,7 @@ def decide_request(
                     request.horario_solicitado.timetz().replace(tzinfo=None),
                     request.justificativa,
                 )
-            else:
+            elif request.operacao == "correcao":
                 _stage_punch_correction(
                     session,
                     request.usuario_id,
@@ -276,6 +337,31 @@ def decide_request(
                     request.horario_solicitado,
                     request.justificativa,
                 )
+            elif request.operacao == "exclusao":
+                punch = session.scalar(
+                    select(RegistroPonto).where(
+                        RegistroPonto.id == request.registro_ponto_id,
+                        RegistroPonto.usuario_id == request.usuario_id,
+                    )
+                )
+                if punch is None:
+                    raise PontoError("Registro não encontrado.")
+                current_time = effective_punch_times(session, request.usuario_id, [punch])[punch.id]
+                _validate_request(current_time.date(), request.justificativa)
+                day_punches = _punches_for_day(
+                    session, request.usuario_id, current_time.date()
+                )
+                day_times = effective_punch_times(
+                    session, request.usuario_id, day_punches
+                )
+                _validate_day_sequence(
+                    day_punches,
+                    day_times,
+                    excluded_id=punch.id,
+                )
+                session.delete(punch)
+                session.flush()
+                request.registro_ponto_id = None
         except PontoError as exc:
             session.rollback()
             raise SolicitacaoError(str(exc)) from exc

@@ -239,7 +239,7 @@ class SolicitacaoAjustePonto(Base):
     __tablename__ = "solicitacoes_ajuste_ponto"
     __table_args__ = (
         CheckConstraint(
-            "operacao IN ('correcao', 'inclusao')",
+            "operacao IN ('correcao', 'inclusao', 'exclusao')",
             name="ck_solicitacoes_ajuste_operacao",
         ),
         CheckConstraint(
@@ -248,7 +248,8 @@ class SolicitacaoAjustePonto(Base):
         ),
         CheckConstraint(
             "(operacao = 'inclusao' AND registro_ponto_id IS NULL) OR "
-            "(operacao = 'correcao' AND registro_ponto_id IS NOT NULL)",
+            "(operacao = 'correcao' AND registro_ponto_id IS NOT NULL) OR "
+            "(operacao = 'exclusao')",
             name="ck_solicitacoes_ajuste_registro",
         ),
         CheckConstraint(
@@ -265,7 +266,7 @@ class SolicitacaoAjustePonto(Base):
         ForeignKeyConstraint(
             ["registro_ponto_id", "usuario_id"],
             ["registros_ponto.id", "registros_ponto.usuario_id"],
-            ondelete="RESTRICT",
+            ondelete="SET NULL",
             name="fk_solicitacoes_registro_do_usuario",
         ),
         Index("ix_solicitacoes_status_data", "status", "criado_em"),

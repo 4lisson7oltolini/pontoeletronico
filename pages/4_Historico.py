@@ -17,6 +17,7 @@ from services.ponto_service import (
 from services.solicitacao_service import (
     SolicitacaoError,
     create_correction_request,
+    create_exclusion_request,
     create_missing_punch_request,
     list_employee_requests_for_hr,
     list_user_requests,
@@ -208,13 +209,55 @@ try:
                         logger.exception("Falha ao registrar ajuste de ponto.")
                         st.error("Não foi possível registrar a correção.")
 
+        st.subheader("Cancelar marcações incorretas")
+        st.caption(
+            "A exclusão preserva a marcação original até a aprovação do RH/admin."
+        )
+        for punch in editable_punches:
+            effective_time = effective_times[punch.id]
+            with st.expander(
+                f"Excluir — {effective_time:%d/%m/%Y %H:%M} "
+                f"({punch.tipo_registro.replace('_', ' ')})"
+            ):
+                with st.form(f"exclude_{punch.id}"):
+                    justification = st.text_area(
+                        "Justificativa",
+                        max_chars=1000,
+                        key=f"exclude_reason_{punch.id}",
+                    )
+                    submitted = st.form_submit_button(
+                        "Solicitar exclusão", type="primary"
+                    )
+                if submitted:
+                    try:
+                        with session_scope() as session:
+                            create_exclusion_request(
+                                session,
+                                actor_id,
+                                punch.id,
+                                justification,
+                            )
+                        st.success("Pedido de exclusão enviado para análise do RH.")
+                        st.rerun()
+                    except SolicitacaoError as exc:
+                        st.warning(str(exc))
+                    except (SQLAlchemyError, RuntimeError):
+                        logger.exception("Falha ao solicitar exclusão de ponto.")
+                        st.error("Não foi possível solicitar a exclusão.")
+
     st.subheader("Pedidos de alteração")
     if requests:
         st.dataframe(
             pd.DataFrame(
                 [
                     {
-                        "Pedido": "Inclusão" if item.operacao == "inclusao" else "Correção",
+                        "Pedido": (
+                            "Inclusão"
+                            if item.operacao == "inclusao"
+                            else "Exclusão"
+                            if item.operacao == "exclusao"
+                            else "Correção"
+                        ),
                         "Marcação": item.tipo_registro.replace("_", " ").title(),
                         "Horário solicitado": item.horario_solicitado.strftime("%d/%m/%Y %H:%M"),
                         "Status": item.status.title(),
