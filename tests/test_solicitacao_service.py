@@ -5,7 +5,12 @@ import pytest
 
 from database.models import RegistroPonto
 from services.auth_service import AuthorizationError, register_admin_user, register_user
-from services.ponto_service import effective_punch_times, list_punches, register_punch
+from services.ponto_service import (
+    effective_punch_times,
+    latest_punch,
+    list_punches,
+    register_punch,
+)
 from services.relatorio_service import (
     build_monthly_report,
     report_adjustment_revision,
@@ -428,6 +433,9 @@ def test_same_day_exclusion_allows_punch_to_be_registered_again(
         employee.id,
         "entrada",
     )
+    latest, effective_time = latest_punch(session, employee.id)
+    assert latest is not None
+    assert latest.id == wrong_punch.id
 
     request = create_exclusion_request(
         session,
