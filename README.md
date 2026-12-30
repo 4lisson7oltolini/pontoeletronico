@@ -160,3 +160,5 @@ pytest
 ## Escopo atual
 
 Inclui cadastro/login, sessão autenticada, isolamento por conta, painel inicial, configuração de jornada, registros com sequência validada, planejamento e atualização de folgas, correções retroativas auditadas, relatórios mensais e exportação Excel. Cálculos financeiros de folha, adicionais legais e regras específicas de convenções coletivas não fazem parte do sistema.
+#   s i t e - A V - V i d r o s  
+ 
